@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Brothers Pizza — Entraîneur Mémoire</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: #1a1a1a; color: #eee; padding: 12px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: #888; font-size: 13px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab { padding: 8px 14px; background: #2a2a2a; border: none; color: #ccc; cursor: pointer; border-radius: 6px; font-size: 14px; }
+  .tab.active { background: #ff6b35; color: #fff; font-weight: bold; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Grille POS */
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 1100px; }
+  .tile { padding: 12px 6px; text-align: center; cursor: pointer; border-radius: 4px; font-weight: bold; font-size: 12px; color: #000; min-height: 70px; display: flex; align-items: center; justify-content: center; transition: transform 0.1s; user-select: none; }
+  .tile:hover { transform: scale(1.05); box-shadow: 0 0 12px rgba(255,255,255,0.3); }
+  .cat-trad { background: #f5d76e; }
+  .cat-spec { background: #ff6fa8; }
+  .cat-incont { background: #d063ff; }
+  .cat-creme { background: #4fd1c5; }
+
+  /* Détails pizza */
+  .detail { background: #2a2a2a; padding: 20px; border-radius: 8px; margin-top: 16px; display: none; }
+  .detail.active { display: block; }
+  .detail h2 { color: #ff6b35; margin-bottom: 8px; }
+  .badge { display: inline-block; padding: 2px 8px; background: #444; border-radius: 12px; font-size: 11px; margin-left: 8px; vertical-align: middle; }
+  .ingredients { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .ing { background: #3a3a3a; padding: 6px 12px; border-radius: 20px; font-size: 14px; }
+  .ing.base { background: #8b4513; }
+  .ing.fromage { background: #c9a227; color: #000; }
+  .ing.viande { background: #a83232; }
+  .ing.legume { background: #2e7d32; }
+  .ing.sauce { background: #5d3a8e; }
+  .ing.sucre { background: #e91e63; }
+  .ing.post { background: #ff9800; color: #000; border: 2px dashed #fff; }
+  .mnemo { background: #1e3a5f; padding: 12px; border-radius: 6px; margin-top: 12px; font-style: italic; }
+  .mnemo b { color: #ffd700; font-style: normal; }
+  .post-cuisson { background: #4a2c00; padding: 12px; border-radius: 6px; margin-top: 12px; border-left: 4px solid #ff9800; }
+  .post-cuisson b { color: #ff9800; }
+
+  /* Flashcard */
+  .card { background: #2a2a2a; padding: 40px; border-radius: 12px; max-width: 600px; margin: 20px auto; text-align: center; cursor: pointer; min-height: 300px; display: flex; flex-direction: column; justify-content: center; }
+  .card h2 { font-size: 32px; color: #ff6b35; margin-bottom: 20px; }
+  .card .answer { display: none; }
+  .card.flipped .answer { display: block; }
+  .card.flipped .question { opacity: 0.5; }
+  .controls { text-align: center; margin-top: 16px; }
+  .controls button { padding: 10px 20px; margin: 0 6px; background: #ff6b35; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .controls button.wrong { background: #c62828; }
+  .controls button.right { background: #2e7d32; }
+  .score { text-align: center; color: #888; margin: 10px 0; }
+
+  /* Recherche inverse */
+  .ing-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .ing-btn { background: #3a3a3a; color: #eee; border: none; padding: 6px 12px; border-radius: 20px; cursor: pointer; font-size: 13px; }
+  .ing-btn.active { background: #ff6b35; color: white; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .result-pizza { background: #2a2a2a; padding: 12px; border-radius: 6px; border-left: 4px solid #ff6b35; }
+
+  /* Tableau modifs */
+  table { width: 100%; border-collapse: collapse; background: #2a2a2a; border-radius: 8px; overflow: hidden; }
+  th, td { padding: 12px; text-align: left; border-bottom: 1px solid #3a3a3a; }
+  th { background: #ff6b35; color: white; }
+  tr:hover { background: #333; }
+</style>
+</head>
+<body>
+
+<h1>🍕 Brothers Pizza — Entraîneur Mémoire</h1>
+<p class="sub">Outil personnel de mémorisation pour le poste caisse — Belho</p>
+
+<div class="tabs">
+  <button class="tab active" onclick="showView('pos', this)">📋 Grille POS</button>
+  <button class="tab" onclick="showView('flash', this)">🎴 Flashcards</button>
+  <button class="tab" onclick="showView('quiz', this)">🎯 Quiz</button>
+  <button class="tab" onclick="showView('search', this)">🔍 Recherche inverse</button>
+  <button class="tab" onclick="showView('post', this)">🔥 Après cuisson</button>
+</div>
+
+<!-- ============ VUE POS ============ -->
+<div id="view-pos" class="view active">
+  <p class="sub">Clique sur une pizza pour voir ses ingrédients et son moyen mnémotechnique.</p>
+  <div class="grid" id="posGrid"></div>
+  <div id="detail" class="detail"></div>
+</div>
+
+<!-- ============ FLASHCARDS ============ -->
+<div id="view-flash" class="view">
+  <p class="sub">Clique sur la carte pour révéler la réponse. Puis indique si tu savais ou non.</p>
+  <div class="controls">
+    <button onclick="setFlashMode('name2ing')">Nom → Ingrédients</button>
+    <button onclick="setFlashMode('ing2name')">Ingrédients → Nom</button>
+  </div>
+  <div class="card" id="flashCard" onclick="this.classList.toggle('flipped')"></div>
+  <div class="controls">
+    <button class="wrong" onclick="nextFlash(false)">❌ Pas su</button>
+    <button class="right" onclick="nextFlash(true)">✅ Su</button>
+  </div>
+  <div class="score" id="flashScore">Score: 0 / 0</div>
+</div>
+
+<!-- ============ QUIZ ============ -->
+<div id="view-quiz" class="view">
+  <p class="sub">Choisis le bon nom de pizza pour les ingrédients affichés.</p>
+  <div class="card" id="quizCard"></div>
+  <div class="score" id="quizScore">Score: 0 / 0</div>
+</div>
+
+<!-- ============ RECHERCHE INVERSE ============ -->
+<div id="view-search" class="view">
+  <p class="sub">Sélectionne un ingrédient pour voir toutes les pizzas qui le contiennent.</p>
+  <div class="ing-filter" id="ingFilter"></div>
+  <div class="results" id="searchResults"></div>
+</div>
+
+<!-- ============ POST CUISSON ============ -->
+<div id="view-post" class="view">
+  <p class="sub">⚠️ Ces ingrédients sont ajoutés <b>APRÈS</b> que la pizza sort du four. À ne jamais oublier !</p>
+  <table>
+    <thead><tr><th>Pizza</th><th>Ajout 1</th><th>Ajout 2</th></tr></thead>
+    <tbody id="postTable"></tbody>
+  </table>
+</div>
+
+<script>
+// ============ DONNÉES ============
+const PIZZAS = [
+  // TRADITIONNELLES (jaune)
+  { name: "4 Saisons", cat: "trad", base: "Tomate", ing: ["Fromage","Champignon","Jambon","Artichauts","Poivrons marinés"], mnemo: "4 saisons = 4 ingrédients: <b>Champignon</b> (automne), <b>Jambon</b> (hiver), <b>Artichauts</b> (printemps), <b>Poivrons</b> (été)." },
+  { name: "Marguerite", cat: "trad", base: "Tomate", ing: ["Fromage"], mnemo: "La plus simple. <b>Tomate + fromage</b>. Rien d'autre." },
+  { name: "Roma", cat: "trad", base: "Tomate", ing: ["Tomates cerises","Mozzarella","Sauce basilic"], mnemo: "Roma = Italie 🇮🇹 = <b>Tomate cerise + Mozza + Basilic</b> (drapeau italien)." },
+  { name: "Americaine", cat: "trad", base: "Tomate", ing: ["Fromage","Bœuf haché","Oignons rouges","Œuf"], mnemo: "<b>Burger américain sur pizza</b>: bœuf haché + oignons + œuf." },
+  { name: "Merguez", cat: "trad", base: "Tomate", ing: ["Fromage","Merguez","Poivrons marinés"], mnemo: "Merguez = <b>merguez + poivrons</b> (couscous esprit)." },
+  { name: "Sicilienne", cat: "trad", base: "Tomate", ing: ["Fromage","Anchois","Câpres"], mnemo: "Sicile = mer 🌊 = <b>Anchois + Câpres</b>." },
+  { name: "Aubergines", cat: "trad", base: "Tomate", ing: ["Fromage","Aubergine","Persillade"], mnemo: "Aubergine + sa <b>persillade</b> (ail-persil)." },
+  { name: "Napolitaine", cat: "trad", base: "Tomate", ing: ["Fromage","Anchois"], mnemo: "Naples = port = <b>Anchois seuls</b>. Sicilienne = Napolitaine + Câpres." },
+  { name: "Thon", cat: "trad", base: "Tomate", ing: ["Fromage","Thon"], mnemo: "<b>Juste thon</b>." },
+  { name: "Brothers", cat: "trad", base: "Tomate", ing: ["Fromage","Chèvre"], mnemo: "🌟 Pizza signature. Base = <b>Chèvre</b>. APRÈS CUISSON: Jambon cru + Confiture de figues." },
+  { name: "Calzone", cat: "trad", base: "Tomate", ing: ["Reine fermée","Œuf","Crème fraîche"], mnemo: "<b>Reine pliée fermée</b> + œuf + crème dedans." },
+  { name: "Provençale", cat: "trad", base: "Tomate", ing: ["Fromage","Tomates cerises","Mozzarella","Sauce basilic"], mnemo: "Roma + APRÈS CUISSON Jambon cru. <b>Provence = soleil + jambon cru</b>." },
+  { name: "Vegetarienne", cat: "trad", base: "Tomate", ing: ["Fromage","Légumes"], mnemo: "Légumes uniquement, pas de viande." },
+  { name: "Chorizo", cat: "trad", base: "Tomate", ing: ["Fromage","Chorizo","Poivrons marinés"], mnemo: "<b>Chorizo + poivrons</b> (Espagne 🇪🇸)." },
+  { name: "Reine", cat: "trad", base: "Tomate", ing: ["Fromage","Champignon","Jambon"], mnemo: "La classique: <b>Champignon + Jambon</b>. La 4 Saisons = Reine + Artichauts + Poivrons." },
+
+  // SPÉCIALES (rose)
+  { name: "4 Fromages", cat: "spec", base: "Tomate", ing: ["Fromage","Chèvre","Roquefort","Mozzarella"], mnemo: "4 fromages: mozza + chèvre + roquefort + base fromage. APRÈS: <b>Miel</b>." },
+  { name: "Chèvre", cat: "spec", base: "Tomate", ing: ["Fromage","Chèvre","Lamelles de pomme"], mnemo: "Chèvre + <b>pomme</b>. APRÈS CUISSON: <b>Miel</b>." },
+  { name: "London", cat: "spec", base: "Tomate", ing: ["Fromage","Oignons confits","Brie","Confiture de groseilles"], mnemo: "🇬🇧 Anglais = <b>Brie + confiture de groseilles + oignons confits</b>. APRÈS: graines de sésame." },
+  { name: "Malawi", cat: "spec", base: "Tomate", ing: ["Fromage","Gorgonzola","Lamelles de poire"], mnemo: "Malawi = exotique = <b>Gorgonzola + poire</b>. APRÈS: Jambon cru." },
+  { name: "Moscou", cat: "spec", base: "Tomate", ing: ["Fromage","Crème fraîche","Saumon","Œuf de lompe"], mnemo: "🇷🇺 Russie froid = <b>Saumon + crème + œuf de lompe</b> (caviar du pauvre)." },
+  { name: "Orientale", cat: "spec", base: "Tomate", ing: ["Fromage","Merguez","Chorizo","Oignons rouges","Poivrons marinés"], mnemo: "Orient = épicé = <b>Merguez + Chorizo</b> ensemble. + oignons + poivrons." },
+  { name: "Pizzaiolo", cat: "spec", base: "Tomate", ing: ["Poivrons marinés","Tomates cerises","Sauce basilic"], mnemo: "Pizzaïolo = le chef italien = <b>Roma sans fromage + poivrons</b>. APRÈS: copeaux de parmesan." },
+  { name: "Raclette", cat: "spec", base: "Tomate", ing: ["Fromage","Fromage à raclette","Pomme de terre"], mnemo: "Raclette = <b>fromage à raclette + pomme de terre</b>. APRÈS: Jambon cru." },
+
+  // INCONTOURNABLES (violet)
+  { name: "Buffalo Bill", cat: "incont", base: "Tomate (Pâte épaisse)", ing: ["Fromage","Bœuf haché","Filet de poulet pané","Chorizo","Potatoes","Piment Jalapeños","Cheddar","Sauce Barbecue"], mnemo: "🤠 LA MONSTRE. <b>Pâte épaisse</b>. 3 viandes (bœuf+poulet pané+chorizo) + potatoes + jalapeños + cheddar + BBQ." },
+  { name: "Ça déchire", cat: "incont", base: "Tomate", ing: ["Fromage","Chèvre","Tomates séchées"], mnemo: "<b>Chèvre + tomates séchées</b> = ça déchire le palais." },
+  { name: "Chef", cat: "incont", base: "Tomate", ing: ["Fromage","Jambon","Champignons","Mozzarella","Roquefort"], mnemo: "Reine + <b>Mozza + Roquefort</b>. APRÈS: Roquette + Mozza." },
+  { name: "Crousty", cat: "incont", base: "Tomate", ing: ["Fromage","Filet de poulet pané","Oignons rouges","Poivrons marinés","Cheddar"], mnemo: "<b>Poulet PANÉ croustillant</b> + cheddar. APRÈS: Sauce BBQ + Sauce cheddar." },
+  { name: "Diavola", cat: "incont", base: "Tomate", ing: ["Fromage","Bœuf haché","Oignons rouges","Poivrons marinés","Piment Jalapeños"], mnemo: "Diavola = diable 😈 = <b>Jalapeños + bœuf</b>. Pas de chorizo (sinon = Orientale-bœuf)." },
+  { name: "Döner", cat: "incont", base: "Tomate", ing: ["Fromage","Kebab","Oignons rouges","Tomates cerises"], mnemo: "<b>Kebab sur pizza</b>. APRÈS: Sauce blanche." },
+  { name: "Mexico", cat: "incont", base: "Tomate", ing: ["Fromage","Poulet rôti","Oignons rouges","Poivrons marinés","Piment Jalapeños"], mnemo: "🌮 Mexique = <b>poulet rôti + jalapeños</b>. APRÈS: Tabasco." },
+  { name: "Rustique", cat: "incont", base: "Tomate", ing: ["Fromage","Poulet rôti","Poivrons marinés","Oignons rouges"], mnemo: "<b>Mexico SANS jalapeños</b>. Version douce." },
+
+  // BASES CRÈME (cyan)
+  { name: "Baltique", cat: "creme", base: "Crème", ing: ["Fromage","Chèvre","Saumon","Aubergines"], mnemo: "🌊 Baltique = mer froide = <b>Saumon + Aubergines + Chèvre</b> sur crème." },
+  { name: "La Cremeuse", cat: "creme", base: "Crème", ing: ["Fromage","Chèvre","Poulet","Miel"], mnemo: "Crème + <b>chèvre + poulet + miel</b> = douceur." },
+  { name: "Montagnarde", cat: "creme", base: "Crème", ing: ["Fromage","Chèvre","Bœuf haché","Oignons rouges"], mnemo: "Montagne = <b>bœuf + chèvre + oignons</b> sur crème." },
+  { name: "Roquefort", cat: "creme", base: "Crème", ing: ["Fromage","Roquefort"], mnemo: "Crème + roquefort. APRÈS: <b>Roquette + Noix</b>." },
+  { name: "Sri Lankaise", cat: "creme", base: "Crème", ing: ["Fromage","Poulet rôti","Oignons rouges","Poivrons marinés","Paprika","Sauce curry"], mnemo: "🇱🇰 Sri Lanka = épices = <b>Curry + paprika + poulet</b>." },
+  { name: "Tartiflette", cat: "creme", base: "Crème", ing: ["Fromage","Lardons","Reblochon","Oignons confits","Pomme de terre"], mnemo: "🏔️ Tartiflette classique: <b>Lardons + Reblochon + Pomme de terre + oignons confits</b>." }
+];
+
+// APRÈS CUISSON
+const POST_COOKING = [
+  { name: "Brothers", a: "Jambon cru", b: "Confiture de figues" },
+  { name: "Tartiflette", a: "(Pommes de terre dedans)", b: "—" },
+  { name: "Raclette", a: "Jambon cru", b: "—" },
+  { name: "Chef", a: "Roquette", b: "Mozzarella" },
+  { name: "Crousty", a: "Sauce Barbecue", b: "Sauce Cheddar" },
+  { name: "4 Fromages", a: "Miel", b: "—" },
+  { name: "Chèvre", a: "Miel", b: "—" },
+  { name: "Provençale", a: "Jambon cru", b: "—" },
+  { name: "London", a: "Graines de sésame", b: "Confiture de groseilles" },
+  { name: "Roquefort", a: "Roquette", b: "Noix" },
+  { name: "Malawi", a: "Jambon cru", b: "—" },
+  { name: "Pizzaiolo", a: "Copeaux de parmesan", b: "—" },
+  { name: "Döner", a: "Sauce blanche", b: "—" },
+  { name: "Mexico", a: "Tabasco", b: "—" }
+];
+
+// ============ CATÉGORIE COULEURS ============
+function classifyIng(ing) {
+  const i = ing.toLowerCase();
+  if (i.includes("tomate") && !i.includes("cerise") && !i.includes("séch")) return "base";
+  if (i.includes("crème") || i.includes("base crème")) return "base";
+  if (["fromage","mozzarella","chèvre","roquefort","gorgonzola","brie","cheddar","parmesan","raclette","reblochon"].some(x=>i.includes(x))) return "fromage";
+  if (["bœuf","jambon","chorizo","merguez","kebab","poulet","saumon","anchois","thon","lardons","œuf"].some(x=>i.includes(x))) return "viande";
+  if (["miel","figues","groseille","pomme","poire","confiture"].some(x=>i.includes(x))) return "sucre";
+  if (["sauce","persillade","basilic","paprika","curry","jalapeño","tabasco"].some(x=>i.includes(x))) return "sauce";
+  return "legume";
+}
+
+// ============ NAVIGATION ============
+function showView(name, btn) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ============ GRILLE POS ============
+function renderGrid() {
+  const g = document.getElementById('posGrid');
+  PIZZAS.forEach((p, idx) => {
+    const t = document.createElement('div');
+    t.className = 'tile cat-' + p.cat;
+    t.textContent = p.name.toUpperCase();
+    t.onclick = () => showDetail(idx);
+    g.appendChild(t);
+  });
+}
+
+function showDetail(idx) {
+  const p = PIZZAS[idx];
+  const d = document.getElementById('detail');
+  const post = POST_COOKING.find(x => x.name === p.name);
+  let postHtml = '';
+  if (post) {
+    postHtml = `<div class="post-cuisson"><b>🔥 APRÈS CUISSON:</b> ${post.a}${post.b !== '—' ? ' + ' + post.b : ''}</div>`;
+  }
+  d.innerHTML = `
+    <h2>${p.name} <span class="badge">${p.cat === 'trad' ? 'Traditionnelle' : p.cat === 'spec' ? 'Spéciale' : p.cat === 'incont' ? 'Incontournable' : 'Base Crème'}</span></h2>
+    <div><b>Base:</b> ${p.base}</div>
+    <div class="ingredients">
+      ${p.ing.map(i => `<span class="ing ${classifyIng(i)}">${i}</span>`).join('')}
+    </div>
+    <div class="mnemo">💡 ${p.mnemo}</div>
+    ${postHtml}
+  `;
+  d.classList.add('active');
+  d.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+// ============ FLASHCARDS ============
+let flashMode = 'name2ing';
+let flashIdx = 0;
+let flashScore = {right:0, total:0};
+let flashOrder = [];
+
+function shuffleFlash() {
+  flashOrder = [...Array(PIZZAS.length).keys()].sort(()=>Math.random()-0.5);
+  flashIdx = 0;
+}
+
+function setFlashMode(m) {
+  flashMode = m;
+  shuffleFlash();
+  renderFlash();
+}
+
+function renderFlash() {
+  if (flashIdx >= flashOrder.length) shuffleFlash();
+  const p = PIZZAS[flashOrder[flashIdx]];
+  const c = document.getElementById('flashCard');
+  c.classList.remove('flipped');
+  const post = POST_COOKING.find(x => x.name === p.name);
+  const postStr = post ? `<br><b style="color:#ff9800">APRÈS: ${post.a}${post.b!=='—'?' + '+post.b:''}</b>` : '';
+  if (flashMode === 'name2ing') {
+    c.innerHTML = `<div class="question"><h2>${p.name}</h2><p style="color:#888">Quels ingrédients ?</p></div>
+                   <div class="answer"><p><b>Base:</b> ${p.base}</p><p>${p.ing.join(' • ')}</p>${postStr}</div>`;
+  } else {
+    c.innerHTML = `<div class="question"><h2 style="font-size:18px">${p.base} + ${p.ing.join(' • ')}${postStr}</h2><p style="color:#888">Quelle pizza ?</p></div>
+                   <div class="answer"><h2>${p.name}</h2></div>`;
+  }
+}
+
+function nextFlash(correct) {
+  flashScore.total++;
+  if (correct) flashScore.right++;
+  document.getElementById('flashScore').textContent = `Score: ${flashScore.right} / ${flashScore.total}`;
+  flashIdx++;
+  renderFlash();
+}
+
+// ============ QUIZ ============
+let quizScore = {right:0, total:0};
+let quizCurrent = null;
+
+function renderQuiz() {
+  const idx = Math.floor(Math.random()*PIZZAS.length);
+  const p = PIZZAS[idx];
+  // 3 mauvaises réponses
+  const wrong = [];
+  while (wrong.length < 3) {
+    const w = PIZZAS[Math.floor(Math.random()*PIZZAS.length)];
+    if (w.name !== p.name && !wrong.includes(w.name)) wrong.push(w.name);
+  }
+  const options = [p.name, ...wrong].sort(()=>Math.random()-0.5);
+  quizCurrent = p.name;
+  const post = POST_COOKING.find(x => x.name === p.name);
+  const postStr = post ? `<br><span style="color:#ff9800">APRÈS: ${post.a}${post.b!=='—'?' + '+post.b:''}</span>` : '';
+  document.getElementById('quizCard').innerHTML = `
+    <p style="font-size:16px">Base: <b>${p.base}</b></p>
+    <p style="font-size:16px; margin:16px 0">${p.ing.join(' • ')}${postStr}</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:20px">
+      ${options.map(o => `<button onclick="answerQuiz('${o.replace(/'/g,"\\'")}')" style="padding:14px; background:#444; color:white; border:none; border-radius:6px; cursor:pointer; font-size:14px">${o}</button>`).join('')}
+    </div>
+  `;
+}
+
+function answerQuiz(choice) {
+  quizScore.total++;
+  if (choice === quizCurrent) {
+    quizScore.right++;
+    alert('✅ Bonne réponse !');
+  } else {
+    alert('❌ Mauvais. Réponse: ' + quizCurrent);
+  }
+  document.getElementById('quizScore').textContent = `Score: ${quizScore.right} / ${quizScore.total}`;
+  renderQuiz();
+}
+
+// ============ RECHERCHE INVERSE ============
+function renderSearch() {
+  const allIng = new Set();
+  PIZZAS.forEach(p => { allIng.add(p.base); p.ing.forEach(i => allIng.add(i)); });
+  const sorted = [...allIng].sort();
+  const f = document.getElementById('ingFilter');
+  f.innerHTML = sorted.map(i => `<button class="ing-btn" onclick="filterByIng('${i.replace(/'/g,"\\'")}', this)">${i}</button>`).join('');
+}
+
+function filterByIng(ing, btn) {
+  document.querySelectorAll('.ing-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const matches = PIZZAS.filter(p => p.base === ing || p.ing.includes(ing));
+  const r = document.getElementById('searchResults');
+  if (matches.length === 0) {
+    r.innerHTML = '<p>Aucune pizza.</p>';
+    return;
+  }
+  r.innerHTML = matches.map(p => `<div class="result-pizza"><b>${p.name}</b><br><small style="color:#888">${p.ing.join(', ')}</small></div>`).join('');
+}
+
+// ============ POST CUISSON ============
+function renderPost() {
+  document.getElementById('postTable').innerHTML = POST_COOKING.map(p =>
+    `<tr><td><b>${p.name}</b></td><td>${p.a}</td><td>${p.b}</td></tr>`
+  ).join('');
+}
+
+// ============ INIT ============
+renderGrid();
+shuffleFlash();
+renderFlash();
+renderQuiz();
+renderSearch();
+renderPost();
+</script>
+
+</body>
+</html>
